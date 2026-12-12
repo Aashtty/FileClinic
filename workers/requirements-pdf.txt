@@ -1,0 +1,5 @@
+Pillow==13.0.0
+PyMuPDF==1.28.2
+ocrmypdf==17.15.1
+opencv-python-headless==5.1.0.95
+numpy==2.5.5

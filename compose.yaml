@@ -1,0 +1,62 @@
+name: fileclinic
+services:
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      coordinator:
+        condition: service_healthy
+  coordinator:
+    build:
+      context: .
+      target: coordinator
+    environment:
+      REDIS_URL: redis://queue:6379
+      CLINIC_HOST_DATA_DIR: ${CLINIC_HOST_DATA_DIR:-${PWD}/.clinic-data}
+    volumes:
+      - type: bind
+        source: ${DOCKER_SOCKET:-/var/run/docker.sock}
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CLINIC_HOST_DATA_DIR:-${PWD}/.clinic-data}
+        target: /clinic-data
+    depends_on:
+      queue:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4100/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 4s
+      timeout: 2s
+      retries: 15
+    stop_grace_period: 30s
+  queue:
+    image: redis:7.4.7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - queue-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+  pdf-worker-image:
+    profiles: ["build-workers"]
+    image: fileclinic-pdf:1.0.0
+    build:
+      context: .
+      dockerfile: workers/Dockerfile
+      target: pdf
+  image-worker-image:
+    profiles: ["build-workers"]
+    image: fileclinic-image:1.0.0
+    build:
+      context: .
+      dockerfile: workers/Dockerfile
+      target: image
+volumes:
+  queue-data:

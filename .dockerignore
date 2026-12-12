@@ -1,0 +1,9 @@
+node_modules
+.next
+.clinic-data
+.venv
+.git
+**/__pycache__
+*.tsbuildinfo
+docs
+tests

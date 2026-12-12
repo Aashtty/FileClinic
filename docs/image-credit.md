@@ -1,0 +1,7 @@
+# Workshop artwork
+
+The FileClinic scanner illustration was generated with the built-in image generation tool. The optimized raster is [workshop-scanner.webp](../public/workshop-scanner.webp).
+
+Generation prompt
+
+> Use case: product-mockup. A precise cinematic product render, landscape 3:2, for the right half of a premium dark document-workshop web app. Center a single stylized physical document sheet with a sharply folded upper right corner, brushed graphite and warm silver paper, subtle raised blank rules on the sheet, held upright in a landscape 3/4 view above a low, square, compact dark glass scanning platform. A razor-thin luminous lime green horizontal scan beam intersects the lower middle of the sheet and spills gently onto the platform, extremely refined and believable. Two tiny lime LEDs. Background is uniformly very dark charcoal near #101310, fading to this shade on ALL edges, with a faint dark green haze only immediately behind the object. Large central object filling about 70% of width and 82% of height, floating precision-object aesthetic, editorial product studio lighting and realistic textured materials. Slightly above eye level, rotated 18 degrees. No actual text, no typography, no numbers, no icons, no people, no UI, no border, no floor horizon. All details centered and contained with margin. No photo collage. Quiet high-end industrial design. Deep dark tones with crisp readability and an acid lime accent.

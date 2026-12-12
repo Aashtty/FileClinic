@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.clinic-data/
+.venv/
+__pycache__/
+*.tsbuildinfo
+.env*
+!.env.example
+.DS_Store
+
+docs/.capture/
