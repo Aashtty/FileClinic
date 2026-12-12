@@ -2,12 +2,13 @@ import express from "express";
 import { randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { chmod, copyFile, mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { Zip, ZipPassThrough } from "fflate";
 import { MAX_BYTES, MAX_FILES, operations, samples } from "../lib/registry.mjs";
 import { createQueue } from "./queue.mjs";
-import { acceptOutput, cleanOrphanWorkers, copyPreviews, localDevelopment, ROOT, runStage } from "./runner.mjs";
+import { cleanOrphanWorkers, localDevelopment, ROOT, runStage } from "./runner.mjs";
+import { createProcessor } from "./processing.mjs";
 import { filename, isId, Problem, sniff, validatePlan } from "./validation.mjs";
 
 const app = express();
@@ -332,98 +333,7 @@ async function update(session, id, change, signal) {
   });
 }
 
-async function processUpload(session, upload, signal) {
-  const recordDir = directory(session, upload.id);
-  const analysis = await runStage({
-    recordDir, verb: "inspect", kind: upload.format === "pdf" ? "pdf" : "image",
-    files: [original(session, upload.id)], formats: [upload.format], signal,
-    accept: async (data, output) => {
-      if (data.format !== upload.format || data.bytes !== upload.bytes) throw new Problem("File analysis did not match the uploaded file.");
-      await copyPreviews(output, recordDir, data.pageCount);
-      return data;
-    },
-  });
-  const extension = upload.name.toLowerCase().split(".").at(-1);
-  if (upload.name.includes(".") && extension !== upload.format && !(extension === "jpg" && upload.format === "jpeg")) {
-    analysis.warnings.push("The file extension differs from its " + analysis.signature + " signature. FileClinic used the decoded format.");
-  }
-  await update(session, upload.id, () => ({ status: "complete", analysis, expiresAt: expiry() }), signal);
-}
-
-async function processJob(session, job, signal) {
-  const inputs = await Promise.all(job.uploadIds.map(id => read(session, id, "upload")));
-  const recordDir = directory(session, job.id);
-  const event = (stage, state, exitCode) => update(session, job.id, current => ({
-    events: [...current.events, { stage, state, time: time(), exitCode }],
-  }), signal);
-  await event("queue", "done");
-  let formats = inputs.map(item => item.format);
-  let files = inputs.map(item => original(session, item.id));
-  const qualities = new Set();
-  const measurements = [], finishedSteps = [], warnings = [], intermediates = [];
-  let runningStage;
-  try {
-    for (const [index, step] of job.steps.entries()) {
-      runningStage = step.id;
-      await event(step.id, "running");
-      const kind = step.id === "combine" || step.id === "ocr" || step.format === "pdf" || formats[0] === "pdf" ? "pdf" : "image";
-      const format = ["combine", "ocr"].includes(step.id) ? "pdf" : step.id === "convert" ? step.format : formats[0];
-      const target = join(recordDir, "intermediate-" + index + "." + format);
-      intermediates.push(target);
-      const data = await runStage({
-        recordDir, verb: "operate", kind, files, formats, settings: step, outputFormat: format, signal,
-        accept: async (details, output) => {
-          await acceptOutput(join(output, "result." + format), target, format);
-          return details;
-        },
-      });
-      formats = [format];
-      files = [target];
-      if (data.quality && !["Existing encoding retained", "Original encoding"].includes(data.quality)) qualities.add(data.quality);
-      warnings.push(...data.warnings);
-      measurements.push(...data.measurements);
-      const { id, regions, ...recordedSettings } = step;
-      if (regions) recordedSettings.regions = regions.map(({ text, ...region }) => region);
-      finishedSteps.push({ id, settings: recordedSettings, tools: data.tools });
-      await event(step.id, "done", 0);
-    }
-    runningStage = "verify";
-    await event("verify", "running");
-    const report = await runStage({
-      recordDir, verb: "verify", kind: formats[0] === "pdf" ? "pdf" : "image", files, formats, plan: job.plan, signal,
-      accept: async (data, output) => {
-        if (data.analysis.format !== job.plan.format || !Array.isArray(data.checks) || data.passed !== data.checks.every(check => check.passed === true)) {
-          throw new Problem("Independent verification did not return valid checks.");
-        }
-        await copyPreviews(output, recordDir, data.analysis.pageCount);
-        return data;
-      },
-    });
-    if (job.goal === "privacy" && !job.steps.some(step => step.id === "redact")) {
-      report.warnings.push("Only hidden metadata was cleared. Review visible information before sharing.");
-    }
-    await copyFile(files[0], resultPath(session, job));
-    await event("verify", "done", 0);
-    const name = basename(job.name, job.name.includes(".") ? "." + job.name.split(".").at(-1) : "").replace(/[<>:"|?*]/g, "-");
-    await update(session, job.id, () => ({
-      status: "complete", outputName: (name || "file") + "-prepared." + (job.plan.format === "jpeg" ? "jpg" : job.plan.format),
-      report: { ...report, operations: finishedSteps, quality: [...qualities].join(" · ") || "Original visual encoding retained", measurements, warnings: [...new Set([...warnings, ...report.warnings])] },
-    }), signal);
-  } catch (error) {
-    await rm(resultPath(session, job), { force: true });
-    for (const file of await readdir(recordDir)) {
-      if (/^page-[0-9]+\.jpg$/.test(file)) await rm(join(recordDir, file), { force: true });
-    }
-    if (!signal.aborted && runningStage) {
-      await update(session, job.id, current => ({
-        events: [...current.events, { stage: runningStage, state: "failed", time: time(), exitCode: error.exitCode ?? null }],
-      }), signal).catch(() => {});
-    }
-    throw error;
-  } finally {
-    for (const path of intermediates) await rm(path, { force: true });
-  }
-}
+const { processUpload, processJob } = createProcessor({ directory, read, update, runStage, expiry });
 
 async function execute(task, controller) {
   const { session, id } = task;

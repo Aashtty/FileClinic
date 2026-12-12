@@ -1,0 +1,39 @@
+name: FileClinic CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build the Vercel app
+        run: npm run build
+        env:
+          CLINIC_RUNTIME: vercel
+      - run: npm run typecheck
+      - name: Build and start the worker stack
+        run: |
+          ./scripts/start.sh
+          curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:3000/api/health
+      - name: Verify real OCR, redaction, deskew and batch jobs
+        run: npm test
+        env:
+          CLINIC_TEST_URL: http://127.0.0.1:3000/api
+          CLINIC_TEST_OCR: "1"
+          CLINIC_TEST_DOCKER: "1"
+      - name: Show logs after a failure
+        if: failure()
+        run: docker compose logs --no-color

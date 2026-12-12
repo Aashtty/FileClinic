@@ -1,0 +1,5 @@
+.clinic-data
+.next
+.venv
+docs
+.env*

@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.vercel/
 .clinic-data/
 .venv/
 __pycache__/

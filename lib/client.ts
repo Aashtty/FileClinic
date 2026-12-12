@@ -1,6 +1,6 @@
 import type { Job, Upload } from "./types";
 
-let session: Promise<{ isolated: boolean }> | undefined;
+let session: Promise<{ isolated: boolean; directUploads?: boolean }> | undefined;
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch("/api" + path, { cache: "no-store", ...options });
   if (!response.ok) {
@@ -10,10 +10,19 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return response.json();
 }
 export function ensureSession() {
-  return session ??= request<{ isolated: boolean }>("/session").catch(error => { session = undefined; throw error; });
+  return session ??= request<{ isolated: boolean; directUploads?: boolean }>("/session").catch(error => { session = undefined; throw error; });
 }
 export async function uploadFile(file: File) {
-  await ensureSession();
+  const mode = await ensureSession();
+  if (mode.directUploads) {
+    const { upload } = await import("@vercel/blob/client");
+    const target = await json<{ id: string; path: string }>("/uploads/init", { name: file.name, size: file.size });
+    await upload(target.path, file, {
+      access: "private", handleUploadUrl: "/api/uploads/token", clientPayload: target.id,
+      contentType: "application/octet-stream", multipart: file.size > 5_000_000,
+    });
+    return json<Upload>("/uploads/" + target.id + "/complete", {});
+  }
   return request<Upload>("/uploads", {
     method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent(file.name) },
     body: file,

@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  Activity, ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, BookOpen, Check, ChevronRight, CircleAlert, Clock3,
+  Activity, ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, BookOpen, Check, ChevronRight, CircleAlert,
   FileCheck2, FileImage, Files, FileSearch, FileText, FlaskConical, FolderOpen, Grid2X2, History, Layers, LoaderCircle,
-  LockKeyhole, Maximize2, Moon, PanelsTopLeft, Plus, ScanLine, Settings2, ShieldCheck, Sparkles, Sun, UploadCloud, X,
+  LockKeyhole, Maximize2, Minimize2, Moon, PanelsTopLeft, Plus, ScanLine, Settings2, ShieldCheck, Sun, UploadCloud, X,
 } from "lucide-react";
 import { ensureSession, get, json, pending, size, uploadFile } from "../lib/client";
 import { MAX_BYTES, MAX_FILES, operations, samples, suggestGoal } from "../lib/registry.mjs";
@@ -14,14 +14,14 @@ import { RedactionEditor } from "./redaction-editor";
 import { CleanupPreview, Health, Modal, PageFixes, PageNav, PlanChain, Preview, Processing, Result } from "./workflow";
 
 const goals = [
-  { id: "limit", title: "Make it smaller", detail: "Meet a website or email size limit.", tag: "PDF & images", icon: Maximize2, color: "blue" },
-  { id: "search", title: "Make text searchable", detail: "Turn scans or photos into a PDF you can search.", tag: "Scan or photo → PDF", icon: FileSearch, color: "green" },
-  { id: "privacy", title: "Remove private details", detail: "Cover names or clear hidden location data.", tag: "PDF & images", icon: ShieldCheck, color: "rose" },
-  { id: "combine", title: "Make one PDF", detail: "Put photos and documents in order.", tag: "2–10 files → PDF", icon: Layers, color: "lavender" },
-  { id: "cleanup", title: "Fix orientation", detail: "Turn a photo or straighten and arrange PDF pages.", tag: "PDF & images", icon: ScanLine, color: "amber" },
-  { id: "convert", title: "Change file format", detail: "Convert a photo or save a PDF page as an image.", tag: "PDF, JPG, PNG & WebP", icon: FileImage, color: "blue" },
-  { id: "resize", title: "Resize an image", detail: "Set the longest side in pixels.", tag: "JPG, PNG & WebP", icon: Maximize2, color: "blue" },
-  { id: "custom", title: "Custom plan", detail: "Build and order your own steps.", tag: "PDF & images", icon: Settings2, color: "neutral" },
+  { id: "limit", title: "Make it smaller", detail: "Meet a website or email size limit.", tag: "PDF & images", icon: Minimize2 },
+  { id: "search", title: "Make text searchable", detail: "Turn scans or photos into a PDF you can search.", tag: "Scan or photo → PDF", icon: FileSearch },
+  { id: "privacy", title: "Remove private details", detail: "Cover names or clear hidden location data.", tag: "PDF & images", icon: ShieldCheck },
+  { id: "combine", title: "Make one PDF", detail: "Put photos and documents in order.", tag: "2–10 files → PDF", icon: Layers },
+  { id: "cleanup", title: "Fix orientation", detail: "Turn a photo or straighten and arrange PDF pages.", tag: "PDF & images", icon: ScanLine },
+  { id: "convert", title: "Change file format", detail: "Convert a photo or save a PDF page as an image.", tag: "PDF, JPG, PNG & WebP", icon: FileImage },
+  { id: "resize", title: "Resize an image", detail: "Set the longest side in pixels.", tag: "JPG, PNG & WebP", icon: Maximize2 },
+  { id: "custom", title: "Custom plan", detail: "Build and order your own steps.", tag: "PDF & images", icon: Settings2 },
 ] as const;
 
 const sampleIcons = { application: FileSearch, privacy: ShieldCheck, cleanup: ScanLine, email: Layers, batch: Grid2X2, photo: FileImage, impossible: CircleAlert };
@@ -63,7 +63,7 @@ function checkPlan(purpose: Goal, list: Step[], files: Upload[]) {
 export function FileClinic() {
   const [isolated, setIsolated] = useState<boolean | null>(null);
   const [view, setView] = useState<View>("workspace");
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [goal, setGoal] = useState<Goal | null>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [focusId, setFocusId] = useState("");
@@ -120,9 +120,9 @@ export function FileClinic() {
 
   useEffect(() => {
     ensureSession().then(value => setIsolated(value.isolated)).catch(() => {});
-    if (localStorage.getItem("fileclinic-theme") === "dark") {
-      document.documentElement.dataset.theme = "dark";
-      setTheme("dark");
+    if (localStorage.getItem("fileclinic-theme") === "light") {
+      document.documentElement.dataset.theme = "light";
+      setTheme("light");
     }
     try { setRecipes(JSON.parse(localStorage.getItem("fileclinic-recipes") ?? "[]")); } catch { /* start with an empty recipe library */ }
   }, []);
@@ -366,10 +366,11 @@ export function FileClinic() {
         }),
       });
       if (!response.ok) throw new Error("The bundle could not be generated.");
-      const href = URL.createObjectURL(await response.blob());
+      const cloud = response.headers.get("content-type")?.startsWith("application/json");
+      const href = cloud ? (await response.json()).url : URL.createObjectURL(await response.blob());
       const anchor = document.createElement("a");
       anchor.href = href; anchor.download = "fileclinic-batch.zip"; anchor.click();
-      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+      if (!cloud) window.setTimeout(() => URL.revokeObjectURL(href), 1000);
     } catch (error) { setAlert((error as Error).message); }
   }
 
@@ -424,7 +425,7 @@ export function FileClinic() {
 
   return <div className="site">
     <header className="site-header"><div className="header-inner">
-      <button className="brand" onClick={() => changeView("workspace")} aria-label="FileClinic workspace"><span className="brand-icon"><Activity size={21} strokeWidth={2.6} /></span><span>FileClinic<span className="brand-period">.</span></span></button>
+      <button className="brand" onClick={() => changeView("workspace")} aria-label="FileClinic workspace"><span className="brand-icon"><Activity size={19} strokeWidth={2.6} /></span><span>FileClinic</span></button>
       <nav className="nav" aria-label="Main navigation">
         {([{ id: "workspace", label: "Workspace", icon: PanelsTopLeft }, { id: "batch", label: "Batch", icon: Layers }, { id: "history", label: "History", icon: History }] as const).map(({ id, label, icon: Icon }) => <button key={id} className={view === id ? "active" : ""} aria-current={view === id ? "page" : undefined} onClick={() => changeView(id)}><Icon size={15} />{label}</button>)}
       </nav>
@@ -434,29 +435,34 @@ export function FileClinic() {
     <main className="container">
       {filePicker}
       {view === "workspace" && !latched && <>
-        {!uploads.length && <section className="workspace-intro">
-          <div><h1>Prepare a file.</h1><p>Choose a task, add your files, and check the result before downloading.</p></div>
-        </section>}
-        <div className={"workspace-grid task-workspace" + (uploads.length ? " with-files" : "")}>
-          <section className="workspace-section">
-            <div className="section-heading"><div><h2>Your files</h2><p>{uploads.length ? "Select the file you want to work on." : "Add up to 10 files."}</p></div><UploadCloud size={21} /></div>
+        <div className="workspace-intro"><h1>File workbench</h1><p>Add files, choose a tool, and review the result.</p></div>
+        <div className="workspace-grid task-workspace">
+          <section className="file-tray" aria-labelledby="file-tray-title">
+            <div className="tray-heading"><h2 id="file-tray-title">Your files</h2><span aria-label={uploads.length + " of " + MAX_FILES + " files"}>{uploads.length} / {MAX_FILES}</span></div>
             <div className={"dropzone " + (dragging ? "is-dragging" : "") + (uploads.length ? " has-files" : "")}
               onDragEnter={event => { event.preventDefault(); if (event.dataTransfer.types.includes("Files")) { dropDepth.current++; setDragging(true); } }}
               onDragOver={event => event.preventDefault()}
               onDragLeave={event => { event.preventDefault(); dropDepth.current = Math.max(0, dropDepth.current - 1); if (!dropDepth.current) setDragging(false); }}
               onDrop={event => { event.preventDefault(); dropDepth.current = 0; setDragging(false); if (event.dataTransfer.files.length) void addFiles(event.dataTransfer.files); }}>
               {uploads.length ? <>{combining && uploads.length > 1 && <p className="sort-hint">Drag files or use the arrow buttons to change their order.</p>}{fileList}<button className="button secondary" onClick={() => input.current?.click()} disabled={busy}><Plus size={17} /> Add more files</button></> :
-                <><span className="upload-mark"><UploadCloud size={30} strokeWidth={1.7} /></span><h3>{busy ? "Adding files…" : "Drag and drop files here"}</h3><p>PDF, JPG, PNG, and WebP <span>·</span> Up to 30 MB each</p>{addButton}</>}
+                <><span className="upload-mark"><UploadCloud size={26} strokeWidth={1.6} /></span><h3>{busy ? "Adding files…" : "Drop files here"}</h3>{addButton}</>}
             </div>
-            <button className="sample-strip" onClick={() => setSampleOpen(true)} disabled={busy}><span className="goal-icon green"><FlaskConical size={18} /></span><span><strong>Practice with a sample</strong><small>Try a scan, a photo, or several files.</small></span><span className="sample-action">Try a sample <ArrowUpRight size={15} /></span></button>
+            <div className="tray-formats"><span>PDF · JPG · PNG · WebP</span><span>30 MB per file</span></div>
+            <button className="batch-shortcut" onClick={() => changeView("batch")}><Layers size={17} /><span><strong>Process files in batch</strong><small>Apply one tool and get a separate result per file.</small></span><ArrowUpRight size={15} /></button>
           </section>
 
-          <section className="workspace-section goals-section">
-            <div className="section-heading"><div><h2>What do you want to do?</h2><p>Pick a task to see its settings and expected output.</p></div><Sparkles size={20} /></div>
-            <div className="goal-grid">{goals.map(({ id, title, detail, tag, icon: Icon, color }) => <button className={"goal-card " + (goal === id ? "chosen" : "")} key={id} aria-pressed={goal === id} onClick={() => { setPrompt(""); selectGoal(id); if (active) scrollToWork(); }}><span className={"goal-icon " + color}><Icon size={19} strokeWidth={1.9} /></span><span className="goal-copy"><strong>{title}</strong><small>{detail}</small><span className="task-format">{tag}</span></span><ChevronRight size={15} className="goal-arrow" /></button>)}</div>
-            <form className="prompt-box" onSubmit={event => { event.preventDefault(); suggest(prompt); }}><Sparkles size={17} /><label className="sr-only" htmlFor="goal-prompt">Describe your goal</label><input id="goal-prompt" value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Describe a task, e.g. “make one PDF under 2 MB”" maxLength={250} /><button className="icon-button" type="submit" aria-label="Suggest a plan" disabled={!prompt.trim()}><ArrowRight size={18} /></button></form>
-            {goal && !uploads.length && <div className="choose-file-next"><span>{goalInfo?.title ?? "Selected task"} is selected.</span><button className="button primary" onClick={() => input.current?.click()} disabled={busy}><FolderOpen size={16} /> Choose files</button></div>}
-            <button className="batch-shortcut" onClick={() => changeView("batch")}><Layers size={18} /><span><strong>Apply the same task to several files</strong><small>Get a separate result for each file.</small></span><ChevronRight size={17} /></button>
+          <section className="tools-section" aria-labelledby="tools-title">
+            <div className="tools-heading"><h2 id="tools-title">Tools</h2><span>Supported files</span></div>
+            <ul className="tool-list">{goals.map(({ id, title, detail, tag, icon: Icon }) => <li key={id}>
+              <button className="tool-row" aria-pressed={goal === id} onClick={() => { setPrompt(""); selectGoal(id); if (active) scrollToWork(); }}>
+                <Icon size={20} strokeWidth={1.7} className="tool-icon" />
+                <span className="tool-copy"><strong>{title}</strong><small>{detail}</small></span>
+                <span className="task-format">{tag}</span>
+                {goal === id ? <Check size={16} className="tool-indicator" /> : <ArrowUpRight size={15} className="tool-indicator" />}
+              </button>
+              {goal === id && !uploads.length && <div className="tool-next"><p>Add files to configure this tool.</p><button className="button primary" onClick={() => input.current?.click()} disabled={busy}>Choose files</button></div>}
+            </li>)}</ul>
+            <form className="prompt-box" onSubmit={event => { event.preventDefault(); suggest(prompt); }}><label htmlFor="goal-prompt">Describe your goal</label><div className="prompt-field"><input id="goal-prompt" value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Make one PDF under 2 MB" maxLength={250} /><button className="button secondary" type="submit" aria-label="Suggest a plan" disabled={!prompt.trim()}>Suggest plan <ArrowRight size={16} /></button></div></form>
           </section>
         </div>
       </>}
@@ -578,12 +584,12 @@ export function FileClinic() {
         {(job?.status === "failed" || job?.status === "canceled") && <div className="notice error"><CircleAlert size={17} /> {job.error ?? "Preview canceled."}</div>}
       </>}
 
-      {view === "history" && <><div className="view-heading"><div className="eyebrow"><Clock3 size={15} /> HISTORY</div><h1>Recent jobs.</h1><p>Return to your results and verification reports.</p></div>
+      {view === "history" && <><div className="view-heading"><h1>Recent jobs</h1><p>Return to your results and verification reports.</p></div>
         <section className="panel history-list">{history.length ? history.map(item => <button key={item.id} onClick={() => void revisit(item)}><span className="goal-icon green"><FileCheck2 size={19} /></span><span><strong>{item.name}</strong><small>{new Date(item.createdAt).toLocaleString()}</small></span><span className="file-state">{item.report ? item.report.passed ? "Goal met" : "Needs review" : statusLabel[item.status]}</span><ChevronRight size={17} /></button>) : <div className="empty-history"><History size={31} /><h2>No jobs yet</h2><p>Completed and in-progress jobs appear here for up to 24 hours.</p><button className="button secondary" onClick={() => changeView("workspace")}>Go to workspace <ArrowRight size={15} /></button></div>}</section></>}
       </div>
     </main>
 
-    <footer className="site-footer"><div className="container footer-inner"><span className="footer-brand"><Activity size={16} /> FileClinic</span><span><LockKeyhole size={13} /> {isolated === false ? "Local development" : "Isolated processing"} · Guest files expire after 24 hours.</span><button className="text-button" disabled={busy || jobPending || batchRunning} onClick={() => setSampleOpen(true)}>Explore samples <ArrowUpRight size={13} /></button></div></footer>
+    <footer className="site-footer"><div className="container footer-inner"><span><LockKeyhole size={14} /> {isolated === false ? "Local development" : "Isolated processing"} · Guest files expire after 24 hours.</span></div></footer>
 
     {sampleOpen && <Modal title="Explore sample files" onClose={() => setSampleOpen(false)}><p className="muted">Choose a fictional file to try a FileClinic workflow.</p><div className="sample-grid">{samples.map(sample => { const Icon = sampleIcons[sample.key as keyof typeof sampleIcons]; return <button className="goal-card" key={sample.key} onClick={() => void loadSample(sample.key)}><span className="goal-icon green"><Icon size={18} /></span><span className="goal-copy"><strong>{sample.name}</strong><small>{sample.description}</small></span><ArrowUpRight className="goal-arrow" size={15} /></button>; })}</div></Modal>}
     {removeOpen && <Modal title="Delete this job?" onClose={() => setRemoveOpen(false)}><p className="muted">This removes the output and reports. Originals used by other jobs stay available.</p><div className="button-row"><button className="button secondary" onClick={() => setRemoveOpen(false)}>Keep job</button><button className="button danger" onClick={deleteJob}>Delete job</button></div></Modal>}

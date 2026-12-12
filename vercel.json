@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "fluid": true,
+  "regions": ["iad1"],
+  "functions": {
+    "app/api/queues/fileclinic/route.ts": {
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "fileclinic-work-v1", "maxConcurrency": 3 }]
+    }
+  }
+}

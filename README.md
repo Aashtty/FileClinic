@@ -2,6 +2,8 @@
 
 FileClinic prepares PDFs and images for a specific goal. It inspects the original, proposes a fixed sequence of operations, and independently verifies the output. The workspace includes seven fictional sample workflows.
 
+To host it online, follow the [Vercel setup](docs/vercel.md). The web app, queue, private file storage, and isolated workers all run on Vercel.
+
 ## Start it
 
 Install Docker with Compose v2. Start or resume Docker Desktop if you use it, then run the setup script.
@@ -78,7 +80,7 @@ CLINIC_TEST_URL=http://localhost:3000/api CLINIC_TEST_OCR=1 CLINIC_TEST_DOCKER=1
 
 - [Two-minute video](docs/fileclinic-demo.webm) · [Walkthrough](docs/demo.md)
 - [Verification outcomes](docs/verification.md)
-- [Desktop screenshot](docs/screenshots/workspace.png) · [Mobile screenshot](docs/screenshots/mobile.png) · [Verified result](docs/screenshots/result.png) · [Photo workflow](docs/screenshots/photo-workflow.png) · [Batch review](docs/screenshots/batch-review.png) · [Redaction editor](docs/screenshots/redaction-review.png)
+- [Desktop screenshot](docs/screenshots/workspace.png) · [Mobile screenshot](docs/screenshots/mobile-dark.png) · [Verified result](docs/screenshots/result.png) · [Photo workflow](docs/screenshots/photo-workflow.png) · [Batch review](docs/screenshots/batch-review.png) · [Redaction editor](docs/screenshots/redaction-review.png)
 - [Fictional samples](samples/) · [Sample generator](scripts/make_samples.py) · [Artwork credit](docs/image-credit.md)
 
 For UI development, run `npm run dev` in one terminal. For trusted fixture testing on the host, install `workers/requirements-pdf.txt` in a project virtual environment, ensure Tesseract is on the path, and use the following command. This opt-in mode runs worker subprocesses on the host and uses an in-memory queue when Redis is absent.

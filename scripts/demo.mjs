@@ -92,10 +92,11 @@ try {
   mobile.on("pageerror", error => uncaught.push(error.message));
   await mobile.goto(base, { waitUntil: "networkidle" });
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "mobile has a horizontal overflow");
-  await screenshot("mobile", mobile);
-  await mobile.getByRole("button", { name: "Switch to dark theme" }).click();
   assert.equal(await mobile.locator("html").getAttribute("data-theme"), "dark");
   await screenshot("mobile-dark", mobile);
+  await mobile.getByRole("button", { name: "Switch to light theme" }).click();
+  assert.equal(await mobile.locator("html").getAttribute("data-theme"), "light");
+  await screenshot("mobile", mobile);
   await mobile.getByRole("button", { name: "Sample files" }).click();
   assert.ok(await mobile.getByRole("dialog").isVisible());
   await mobile.keyboard.press("Escape");
