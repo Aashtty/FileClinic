@@ -1,6 +1,7 @@
 import { Sandbox } from "@vercel/sandbox";
 import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
+import { checkWorkerSnapshot } from "./check-vercel-worker.mjs";
 
 const directory = "/tmp/fileclinic-build";
 const files = ["Dockerfile", "worker.py", "requirements-pdf.txt", "requirements-image.txt"];
@@ -37,6 +38,7 @@ try {
   }
   await run("sync", [], sudo);
   const snapshot = await sandbox.snapshot({ expiration: 0 });
+  await checkWorkerSnapshot(snapshot.snapshotId);
   console.log("\nCLINIC_SANDBOX_SNAPSHOT_ID=" + snapshot.snapshotId);
 } finally {
   if (sandbox.status === "running") {

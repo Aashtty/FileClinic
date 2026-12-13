@@ -5,7 +5,23 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { dockerStageArgs, WorkerFailure } from "../worker-contract.mjs";
 
+// The Sandbox guest starts with its services in the root cgroup. Move them into
+// a leaf before enabling domain controllers for Docker's sibling cgroups.
+const prepareCgroups = `
+  cd /sys/fs/cgroup
+  [ -f cgroup.controllers ] || exit 0
+  mkdir -p fileclinic-services
+  while IFS= read -r pid; do
+    if ! { printf '%s\\n' "$pid" > fileclinic-services/cgroup.procs; } 2>/dev/null; then
+      [ ! -d "/proc/$pid" ] || exit 1
+    fi
+  done < cgroup.procs
+  printf '%s\\n' '+cpu +memory +pids' > cgroup.subtree_control
+`;
+
 async function startDocker(sandbox, signal) {
+  const setup = await sandbox.runCommand({ cmd: "sh", args: ["-ec", prepareCgroups], sudo: true, signal });
+  if (setup.exitCode !== 0) throw new WorkerFailure("FileClinic could not configure the worker’s resource limits.", setup.exitCode);
   await sandbox.runCommand({ cmd: "dockerd", args: ["--iptables=false", "--bridge=none"], sudo: true, detached: true, signal });
   for (let attempt = 0; attempt < 20; attempt++) {
     if ((await sandbox.runCommand({ cmd: "docker", args: ["info"], sudo: true, signal })).exitCode === 0) return;
@@ -14,9 +30,9 @@ async function startDocker(sandbox, signal) {
   throw new WorkerFailure("The isolated worker could not start Docker.");
 }
 
-export async function sandboxRunner(workSignal) {
+export async function sandboxRunner(workSignal, snapshotId = process.env.CLINIC_SANDBOX_SNAPSHOT_ID) {
   const sandbox = await Sandbox.create({
-    source: { type: "snapshot", snapshotId: process.env.CLINIC_SANDBOX_SNAPSHOT_ID },
+    source: { type: "snapshot", snapshotId },
     networkPolicy: "deny-all",
     persistent: false,
     resources: { vcpus: 2 },
@@ -74,6 +90,10 @@ export async function sandboxRunner(workSignal) {
         }
         if (result.exitCode !== 0) {
           const error = await readJson("error.json", 4096).catch(() => null);
+          if (!error && result.exitCode === 125) {
+            console.warn("FileClinic Sandbox could not launch Docker worker", { kind, verb, exitCode: result.exitCode });
+            throw new WorkerFailure("The isolated worker could not start. Try again or contact the site owner.", result.exitCode);
+          }
           throw new WorkerFailure(typeof error?.error === "string" ? error.error.slice(0, 260) : "The isolated worker could not process this file.", result.exitCode);
         }
         const data = await readJson("result.json", 2_000_000);

@@ -4,7 +4,7 @@
 
 1. Push this repository to GitHub and import it into Vercel. Select the Next.js preset and Node.js 24.x. Use `main` as the production branch. Keep project OIDC enabled.
 2. In Vercel, open **Storage**, create a **private** Blob store, and connect it to this project for Development, Preview, and Production. Keep OIDC enabled and check that Vercel added `BLOB_STORE_ID` for each environment. Existing connections with `BLOB_READ_WRITE_TOKEN` also work. The preview and production environments can use separate private stores.
-3. From a checkout of the repository, run these commands. The script builds the two worker images in a Vercel Sandbox and returns a snapshot ID. This step needs Node.js and Vercel access.
+3. From a checkout of the repository, run these commands. The script builds the worker images, tests the restored snapshot with a sample JPG and PDF, and returns a snapshot ID. This step needs Node.js and Vercel access.
 
    ```sh
    npm ci
@@ -23,6 +23,13 @@ The repository declares the Vercel Queue consumer in `vercel.json`. If Vercel re
 GitHub Actions builds the Vercel app and runs the Docker integration suite. Vercel's Git integration makes preview deployments for branches and production deployments from `main`. Require the **verify** check before merging if you want merges to wait for CI. [Vercel GitHub integration](https://vercel.com/docs/git/vercel-for-github)
 
 When `workers/` changes, rerun the snapshot script, set the new ID for Preview, and check a sample workflow in a fresh preview deployment. Then update Production and redeploy. Keep the previous snapshot ID handy for rollback.
+
+To test an existing snapshot, pull the environment you want to check and run the worker check. It uses the repository's fictional samples.
+
+```sh
+npx vercel env pull .env.local --environment=production
+node --env-file=.env.local scripts/check-vercel-worker.mjs
+```
 
 ## Limits
 
