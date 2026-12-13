@@ -15,9 +15,9 @@ export function ensureSession() {
 export async function uploadFile(file: File) {
   const mode = await ensureSession();
   if (mode.directUploads) {
-    const { upload } = await import("@vercel/blob/client");
+    const { uploadPresigned } = await import("@vercel/blob/client");
     const target = await json<{ id: string; path: string }>("/uploads/init", { name: file.name, size: file.size });
-    await upload(target.path, file, {
+    await uploadPresigned(target.path, file, {
       access: "private", handleUploadUrl: "/api/uploads/token", clientPayload: target.id,
       contentType: "application/octet-stream", multipart: file.size > 5_000_000,
     });

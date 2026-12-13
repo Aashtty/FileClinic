@@ -1,4 +1,5 @@
-import { handleUpload } from "@vercel/blob/client";
+import { issueSignedToken } from "@vercel/blob";
+import { handleUploadPresigned } from "@vercel/blob/client";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -12,8 +13,12 @@ import { queueTask, running } from "./tasks.mjs";
 const cookie = "fileclinic_guest";
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
 const json = (data, status = 200, extra = {}) => Response.json(data, { status, headers: { ...headers, ...extra } });
-const requiredSettings = ["BLOB_READ_WRITE_TOKEN", "CLINIC_SANDBOX_SNAPSHOT_ID"];
-const missingSettings = () => requiredSettings.filter(name => !process.env[name]?.trim());
+function missingSettings() {
+  const missing = [];
+  if (!process.env.BLOB_STORE_ID?.trim() && !process.env.BLOB_READ_WRITE_TOKEN?.trim()) missing.push("BLOB_STORE_ID");
+  if (!process.env.CLINIC_SANDBOX_SNAPSHOT_ID?.trim()) missing.push("CLINIC_SANDBOX_SNAPSHOT_ID");
+  return missing;
+}
 
 function publicRecord({ kind, plan, expiresAt, owner, leaseUntil, artifacts, ...data }) {
   if (kind === "job") {
@@ -145,13 +150,16 @@ export async function cloudApi(req, parts) {
     }
     if (route === "uploads" && req.method === "POST" && id === "token" && !action) {
       const body = await payload(req);
-      return json(await handleUpload({
+      return json(await handleUploadPresigned({
         request: req, body,
-        onBeforeGenerateToken: async (path, clientPayload) => {
+        getSignedToken: async (path, clientPayload) => {
           const { value } = await loadRecord(session, clientPayload, "upload");
           if (value.status !== "uploading" || path !== blobPath(session, value.id, "original")) throw new Problem("Upload target is unavailable.", 403);
-          return { maximumSizeInBytes: value.bytes, allowedContentTypes: ["application/octet-stream"], validUntil: Date.now() + 600_000,
-            addRandomSuffix: false, allowOverwrite: false, ttlDays: 1, cacheControlMaxAge: 60 };
+          const validUntil = Date.now() + 600_000;
+          const constraints = { maximumSizeInBytes: value.bytes, allowedContentTypes: ["application/octet-stream"], validUntil };
+          const token = await issueSignedToken({ pathname: path, operations: ["put"], ...constraints });
+          return { token, urlOptions: { ...constraints, access: "private",
+            addRandomSuffix: false, allowOverwrite: false, ttlDays: 1, cacheControlMaxAge: 60 } };
         },
       }));
     }

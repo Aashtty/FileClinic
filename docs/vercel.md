@@ -3,7 +3,7 @@
 ## First deployment
 
 1. Push this repository to GitHub and import it into Vercel. Select the Next.js preset and Node.js 24.x. Use `main` as the production branch. Keep project OIDC enabled.
-2. In Vercel, open **Storage**, create a **private** Blob store, and connect it to this project for Development, Preview, and Production. Check that the project has a `BLOB_READ_WRITE_TOKEN` for each environment. Add the store's read-write token if the integration did not add it. The preview and production environments can use separate private stores.
+2. In Vercel, open **Storage**, create a **private** Blob store, and connect it to this project for Development, Preview, and Production. Keep OIDC enabled and check that Vercel added `BLOB_STORE_ID` for each environment. Existing connections with `BLOB_READ_WRITE_TOKEN` also work. The preview and production environments can use separate private stores.
 3. From a checkout of the repository, run these commands. The script builds the two worker images in a Vercel Sandbox and returns a snapshot ID. This step needs Node.js and Vercel access.
 
    ```sh
