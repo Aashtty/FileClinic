@@ -12,7 +12,8 @@ import { queueTask, running } from "./tasks.mjs";
 const cookie = "fileclinic_guest";
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
 const json = (data, status = 200, extra = {}) => Response.json(data, { status, headers: { ...headers, ...extra } });
-const exists = () => !!(process.env.BLOB_READ_WRITE_TOKEN && process.env.CLINIC_SANDBOX_SNAPSHOT_ID);
+const requiredSettings = ["BLOB_READ_WRITE_TOKEN", "CLINIC_SANDBOX_SNAPSHOT_ID"];
+const missingSettings = () => requiredSettings.filter(name => !process.env[name]?.trim());
 
 function publicRecord({ kind, plan, expiresAt, owner, leaseUntil, artifacts, ...data }) {
   if (kind === "job") {
@@ -120,14 +121,18 @@ export async function cloudApi(req, parts) {
   const [route, id, action, leaf, ...rest] = parts ?? [];
   try {
     if (rest.length) throw new Problem("Endpoint not found.", 404);
-    if (route === "health" && req.method === "GET") return json({ ready: exists(), isolated: true, runtime: "vercel" }, exists() ? 200 : 503);
+    if (route === "health" && req.method === "GET") {
+      const missing = missingSettings();
+      return json({ ready: missing.length === 0, isolated: true, runtime: "vercel", missing }, missing.length ? 503 : 200);
+    }
     if (req.method !== "GET" && req.headers.get("sec-fetch-site") === "cross-site") throw new Problem("Cross-site requests are unsupported.", 403);
     const raw = (req.headers.get("cookie") ?? "").split(";").map(part => part.trim()).find(part => part.startsWith(cookie + "="))?.slice(cookie.length + 1);
     if (route === "session" && req.method === "GET") return json({ isolated: true, directUploads: true }, 200, isId(raw) ? {} : {
       "Set-Cookie": cookie + "=" + randomUUID() + "; HttpOnly; Path=/; SameSite=Strict; Max-Age=86400" + (process.env.VERCEL ? "; Secure" : ""),
     });
     if (!isId(raw)) throw new Problem("Your guest session expired. Refresh to continue.", 401);
-    if (!exists()) throw new Problem("Connect private Blob storage and set CLINIC_SANDBOX_SNAPSHOT_ID before running cloud jobs.", 503);
+    const missing = missingSettings();
+    if (missing.length) throw new Problem("Deployment is missing " + missing.join(" and ") + ".", 503);
     const session = raw;
 
     if (route === "uploads" && req.method === "POST" && id === "init" && !action) {
